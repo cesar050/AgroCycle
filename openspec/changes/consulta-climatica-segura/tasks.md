@@ -8,29 +8,29 @@
 
 ## 2. Filtrado temporal y temporadas agrícolas
 
-- [ ] 2.1 Validar el formato y el orden de las fechas solicitadas. Verificar con pruebas que un rango inválido produce una respuesta de error.
-- [ ] 2.2 Aplicar conjuntamente los filtros de parcela y rango temporal en la consulta. Verificar que los resultados no contienen registros fuera de los límites solicitados.
-- [ ] 2.3 Comprobar la relación entre parcela y temporada cuando se indique una temporada agrícola. Verificar con pruebas los casos de vinculación válida e inválida.
-- [ ] 2.4 Documentar las reglas de consulta por temporada y comprobar que permiten utilizar registros históricos sin identificador de temporada.
+- [x] 2.1 Validar el formato y el orden de las fechas solicitadas. Verificar con pruebas que un rango inválido produce una respuesta de error.
+- [x] 2.2 Aplicar conjuntamente los filtros de parcela y rango temporal en la consulta. Verificar que los resultados no contienen registros fuera de los límites solicitados.
+- [x] 2.3 Comprobar la relación entre parcela y temporada cuando se indique una temporada agrícola. Verificar con pruebas los casos de vinculación válida e inválida.
+- [x] 2.4 Documentar las reglas de consulta por temporada y comprobar que permiten utilizar registros históricos sin identificador de temporada.
 
 ## 3. Integridad de las operaciones de consulta
 
-- [ ] 3.1 Separar el flujo de consulta climática de las operaciones de descarga, actualización y cálculos persistentes. Verificar que consultar los datos no modifica registros.
-- [ ] 3.2 Ajustar el comportamiento de la pantalla climática para evitar cálculos persistentes implícitos al abrirla. Verificar mediante pruebas del componente que la carga inicial no ejecuta operaciones de modificación.
-- [ ] 3.3 Documentar las acciones explícitas que permiten actualizar o recalcular información y verificar que son independientes de la consulta.
+- [x] 3.1 Separar el flujo de consulta climática de las operaciones de descarga, actualización y cálculos persistentes. Verificar que consultar los datos no modifica registros.
+- [x] 3.2 Ajustar el comportamiento de la pantalla climática para evitar cálculos persistentes implícitos al abrirla. Verificar mediante pruebas del componente que la carga inicial no ejecuta operaciones de modificación.
+- [x] 3.3 Documentar las acciones explícitas que permiten actualizar o recalcular información y verificar que son independientes de la consulta.
 
 ## 4. Disponibilidad y presentación de datos climáticos
 
-- [ ] 4.1 Conservar y exponer la fuente y fecha de los registros climáticos consultados. Verificar mediante pruebas de respuesta que los metadatos corresponden a los registros almacenados.
-- [ ] 4.2 Gestionar las consultas autorizadas sin registros y las parcelas inexistentes. Verificar mediante pruebas que se distinguen los resultados vacíos de los recursos no disponibles.
-- [ ] 4.3 Presentar los registros almacenados cuando falle la actualización meteorológica externa. Verificar con una prueba simulando la indisponibilidad de Open-Meteo.
-- [ ] 4.4 Mostrar en Angular el estado de disponibilidad y procedencia de los datos. Verificar que la interfaz no presenta valores inventados cuando faltan registros.
+- [x] 4.1 Conservar y exponer la fuente y fecha de los registros climáticos consultados. Verificar mediante pruebas de respuesta que los metadatos corresponden a los registros almacenados.
+- [x] 4.2 Gestionar las consultas autorizadas sin registros y las parcelas inexistentes. Verificar mediante pruebas que se distinguen los resultados vacíos de los recursos no disponibles.
+- [x] 4.3 Presentar los registros almacenados cuando falle la actualización meteorológica externa. Verificar con una prueba simulando la indisponibilidad de Open-Meteo.
+- [x] 4.4 Mostrar en Angular el estado de disponibilidad y procedencia de los datos. Verificar que la interfaz no presenta valores inventados cuando faltan registros.
 
 ## 5. Verificación de integración
 
-- [ ] 5.1 Ejecutar los escenarios EARS de consulta climática y registrar la correspondencia entre requisitos y pruebas. Verificar que los 13 escenarios cuentan con evidencia de ejecución.
-- [ ] 5.2 Ejecutar las pruebas de regresión pertinentes del backend y frontend. Verificar que las funcionalidades climáticas existentes continúan operativas.
-- [ ] 5.3 Revisar las modificaciones mediante Git y comprobar que no incluyen cambios ajenos al alcance de consulta-climatica-segura.
+- [x] 5.1 Ejecutar los escenarios EARS de consulta climática y registrar la correspondencia entre requisitos y pruebas. Verificar que los 13 escenarios cuentan con evidencia de ejecución.
+- [x] 5.2 Ejecutar las pruebas de regresión pertinentes del backend y frontend. Verificar que las funcionalidades climáticas existentes continúan operativas.
+- [x] 5.3 Revisar las modificaciones mediante Git y comprobar que no incluyen cambios ajenos al alcance de consulta-climatica-segura.
 
 ## Workflow follow-up
 

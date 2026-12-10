@@ -4,6 +4,8 @@ Ahora usa el repositorio IDatoClimaticoRepository
 siguiendo Clean Architecture.
 """
 from datetime import date
+from app.application.use_cases.climatico.consultar_clima import ROL_AGRICULTOR
+from app.domain.exceptions import ParcelaNoEncontradaError
 from app.domain.entities.dato_climatico import DatoClimatico
 from app.domain.repositories.i_dato_climatico_repository import IDatoClimaticoRepository
 from app.domain.repositories.i_parcela_repository import IParcelaRepository
@@ -43,12 +45,33 @@ class DescargarClimaUseCase:
         parcela_id: str,
         fecha_inicio: date,
         fecha_fin: date,
-        temporada_id: str = None
+        temporada_id: str = None,
+        rol_id: int = None,
+        agricultor_id: str = None
     ) -> dict:
         """
         Descarga datos climaticos historicos y los guarda via repositorio.
         El centroide de la parcela se resuelve internamente via el repositorio.
         """
+        if rol_id == ROL_AGRICULTOR:
+            if not agricultor_id:
+                raise PermissionError("El usuario no tiene perfil de agricultor")
+            if not self.parcela_repo.pertenece_a_agricultor(
+                parcela_id, agricultor_id
+            ):
+                raise PermissionError(
+                    "No tiene permiso para acceder a esta parcela"
+                )
+        elif rol_id == 1:
+            if not self.parcela_repo.buscar_por_id(parcela_id):
+                raise ParcelaNoEncontradaError(
+                    "La parcela solicitada no existe"
+                )
+        else:
+            raise PermissionError(
+                "No tiene permiso para descargar datos climáticos"
+            )
+
         latitud, longitud = self._resolver_centroide(parcela_id)
         datos_api = obtener_clima_historico(latitud, longitud, fecha_inicio, fecha_fin)
 

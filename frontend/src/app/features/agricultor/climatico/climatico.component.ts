@@ -15,6 +15,7 @@ interface ClimaDato {
   humedad_relativa_porcentaje: number | null;
   evapotranspiracion_mm: number | null;
   fuente: string;
+  created_at?: string | null;
 }
 
 interface BalanceDia {
@@ -60,7 +61,9 @@ export class ClimaticoComponent implements OnInit {
   cargando         = signal(true);
   cargandoSerie    = signal(false);
   cargandoBalance  = signal(false);
+  cargandoTemporada = signal(false);
   descargando      = signal(false);
+  avisoClimatico    = signal('');
   guardandoManual  = signal(false);
   error            = signal('');
 
@@ -107,9 +110,20 @@ export class ClimaticoComponent implements OnInit {
   // Geometría lógica compartida por los SVG (se escala a 100% del contenedor)
   private readonly geom = { w: 760, h: 210, l: 40, r: 16, t: 14, b: 26 };
 
+  private versionParcela = 0;
+  private versionConsultaClima = 0;
+
   constructor(private svc: ClimaticoService) {}
 
   ngOnInit() { this.cargarFincas(); }
+
+  // Fecha de la observación más reciente; no indica sincronización.
+  ultimaFechaClimatica = computed<string | null>(() => {
+    const fechas = this.climaDatos()
+      .map(d => d.fecha)
+      .filter(fecha => /^\d{4}-\d{2}-\d{2}$/.test(fecha));
+    return fechas.length ? fechas.reduce((a, b) => a > b ? a : b) : null;
+  });
 
   // ================================================================
   // Datos de la temporada activa filtrados para las series de tiempo
@@ -381,17 +395,28 @@ export class ClimaticoComponent implements OnInit {
   }
 
   seleccionarParcela(id: string, nombre: string) {
+    this.versionParcela++;
     this.parcelaId.set(id);
     this.parcelaNombre.set(nombre);
+    this.avisoClimatico.set('');
+    this.descargando.set(false);
     this.resetDatos();
     this.cargarDatos();
   }
 
   private resetDatos() {
     this.climaDatos.set([]);
+    this.historial.set([]);
+    this.paginacion.set(null);
+    this.paginaActual.set(1);
+    this.forecast.set([]);
+    this.alertas.set([]);
     this.resumen.set(null);
     this.balanceDatos.set([]);
     this.estres.set(null);
+    this.totalAlertasBalance.set(0);
+    this.cargandoBalance.set(false);
+    this.cargandoTemporada.set(false);
     this.tpId.set('');
     this.fechaSiembra.set(null);
     this.estadoFenologico.set('');
@@ -404,17 +429,26 @@ export class ClimaticoComponent implements OnInit {
   cargarDatos() {
     const pid = this.parcelaId();
     if (!pid) return;
+    const version = this.versionParcela;
+    const consulta = ++this.versionConsultaClima;
     this.cargando.set(true);
     this.cargandoSerie.set(true);
 
     // Serie completa para los gráficos de tiempo
     this.svc.listarClima(pid).subscribe({
       next: (res) => {
+        if (version !== this.versionParcela ||
+            consulta !== this.versionConsultaClima) return;
         this.climaDatos.set(res.datos || []);
         this.cargandoSerie.set(false);
         this.cargando.set(false);
       },
-      error: () => { this.cargandoSerie.set(false); this.cargando.set(false); },
+      error: () => {
+        if (version !== this.versionParcela ||
+            consulta !== this.versionConsultaClima) return;
+        this.cargandoSerie.set(false);
+        this.cargando.set(false);
+      },
     });
 
     // Resumen estadístico + tabla paginada
@@ -422,8 +456,14 @@ export class ClimaticoComponent implements OnInit {
 
     // Pronóstico 7 días
     this.svc.forecast(pid).subscribe({
-      next: (res) => this.forecast.set(res.forecast || []),
-      error: () => this.forecast.set([]),
+      next: (res) => {
+        if (version === this.versionParcela) {
+          this.forecast.set(res.forecast || []);
+        }
+      },
+      error: () => {
+        if (version === this.versionParcela) this.forecast.set([]);
+      },
     });
 
     // Alertas activas (semáforo de urgencia)
@@ -436,13 +476,27 @@ export class ClimaticoComponent implements OnInit {
     this.resolverTemporadaParcela(pid);
   }
 
+  private versionHistorial = 0;
+
   cargarHistorial(pagina: number = 1) {
-    this.svc.historialClimatico(this.parcelaId(), { pagina, por_pagina: 12 }).subscribe({
+    const pid = this.parcelaId();
+    if (!pid) return;
+
+    const version = this.versionParcela;
+    const solicitud = ++this.versionHistorial;
+
+    this.svc.historialClimatico(pid, { pagina, por_pagina: 12 }).subscribe({
       next: (res) => {
+        if (version !== this.versionParcela ||
+            solicitud !== this.versionHistorial) return;
+
         this.historial.set(res.datos || []);
         this.paginacion.set(res.paginacion || null);
         this.paginaActual.set(pagina);
-        if (res.resumen && Object.keys(res.resumen).length) this.resumen.set(res.resumen);
+
+        if (res.resumen && Object.keys(res.resumen).length) {
+          this.resumen.set(res.resumen);
+        }
       },
       error: () => {},
     });
@@ -452,59 +506,111 @@ export class ClimaticoComponent implements OnInit {
   // Resolver la temporada_parcela activa de la parcela seleccionada
   // ================================================================
   private resolverTemporadaParcela(pid: string) {
-    this.cargandoBalance.set(true);
+    const version = this.versionParcela;
+    this.cargandoTemporada.set(true);
     this.svc.listarTemporadas().subscribe({
       next: (res) => {
+        if (version !== this.versionParcela) return;
         const temporadas = (res.temporadas || res || []);
         const activas = temporadas.filter((t: any) => t.estado === 'activa');
         if (activas.length === 0) { this.marcarSinTemporada(); return; }
         this.buscarTpEnTemporadas(pid, activas, 0);
       },
-      error: () => this.marcarSinTemporada(),
+      error: () => {
+        if (version === this.versionParcela) this.marcarSinTemporada();
+      },
     });
   }
 
   private buscarTpEnTemporadas(pid: string, activas: any[], idx: number) {
+    const version = this.versionParcela;
     if (idx >= activas.length) { this.marcarSinTemporada(); return; }
     this.svc.obtenerTemporada(activas[idx].id).subscribe({
       next: (det) => {
+        if (version !== this.versionParcela) return;
         const tp = (det.parcelas || []).find((p: any) => p.parcela_id === pid);
         if (tp) {
           this.tpId.set(tp.id);
           this.fechaSiembra.set(tp.fecha_siembra || null);
           this.estadoFenologico.set(tp.estado_fenologico || '');
-          this.calcularBalance(pid, tp);
+          this.cargandoTemporada.set(false);
         } else {
           this.buscarTpEnTemporadas(pid, activas, idx + 1);
         }
       },
-      error: () => this.buscarTpEnTemporadas(pid, activas, idx + 1),
+      error: () => {
+        if (version === this.versionParcela) {
+          this.buscarTpEnTemporadas(pid, activas, idx + 1);
+        }
+      },
+    });
+  }
+
+  calcularIndicadores() {
+    const pid = this.parcelaId();
+    const tpId = this.tpId();
+
+    if (!pid || !tpId || this.cargandoTemporada() || this.cargandoBalance()) {
+      return;
+    }
+
+    this.calcularBalance(pid, {
+      id: tpId,
+      fecha_siembra: this.fechaSiembra(),
     });
   }
 
   private calcularBalance(pid: string, tp: any) {
+    const version = this.versionParcela;
     const hoy = new Date().toISOString().split('T')[0];
     const inicio = tp.fecha_siembra || '2025-12-01';
     const body = { parcela_id: pid, fecha_inicio: inicio, fecha_fin: hoy };
 
+    this.cargandoBalance.set(true);
+    this.balanceDatos.set([]);
+    this.estres.set(null);
+    this.totalAlertasBalance.set(0);
+
+    let pendientes = 2;
+    const finalizar = () => {
+      if (version !== this.versionParcela) return;
+      pendientes--;
+      if (pendientes === 0) {
+        this.cargandoBalance.set(false);
+      }
+    };
+
     this.svc.calcularBalanceHidrico(tp.id, body).subscribe({
       next: (res) => {
+        if (version !== this.versionParcela) return;
         this.balanceDatos.set(res.datos || []);
         this.totalAlertasBalance.set(res.total_alertas || 0);
-        this.cargandoBalance.set(false);
+        finalizar();
       },
-      error: () => { this.balanceDatos.set([]); this.cargandoBalance.set(false); },
+      error: () => {
+        if (version !== this.versionParcela) return;
+        this.balanceDatos.set([]);
+        finalizar();
+      },
     });
 
     this.svc.calcularEstresHidrico(tp.id, body).subscribe({
-      next: (res) => this.estres.set(res),
-      error: () => this.estres.set(null),
+      next: (res) => {
+        if (version !== this.versionParcela) return;
+        this.estres.set(res);
+        finalizar();
+      },
+      error: () => {
+        if (version !== this.versionParcela) return;
+        this.estres.set(null);
+        finalizar();
+      },
     });
   }
 
   private marcarSinTemporada() {
     this.sinTemporada.set(true);
-    this.cargandoBalance.set(false);
+    this.cargandoTemporada.set(false);
   }
 
   // ================================================================
@@ -512,16 +618,38 @@ export class ClimaticoComponent implements OnInit {
   // ================================================================
   descargarDatosHistoricos() {
     const pid = this.parcelaId();
-    if (!pid) return;
+    if (!pid || this.descargando()) return;
+    const version = this.versionParcela;
     this.descargando.set(true);
+    this.avisoClimatico.set('');
+
     const hoy = new Date();
     const inicio = new Date(hoy.getFullYear() - 1, hoy.getMonth(), hoy.getDate());
+
     this.svc.descargarClima(pid, {
       fecha_inicio: inicio.toISOString().split('T')[0],
       fecha_fin: hoy.toISOString().split('T')[0],
     }).subscribe({
-      next: () => { this.descargando.set(false); this.cargarDatos(); },
-      error: () => this.descargando.set(false),
+      next: () => {
+        if (version !== this.versionParcela) return;
+        this.descargando.set(false);
+        this.cargarDatos();
+      },
+      error: (err) => {
+        if (version !== this.versionParcela) return;
+        this.descargando.set(false);
+
+        if (err?.status === 503) {
+          this.avisoClimatico.set(
+            'No se pudieron actualizar los datos desde Open-Meteo. ' +
+            'Puedes consultar los registros previamente almacenados, si existen.'
+          );
+        } else {
+          this.avisoClimatico.set(
+            'No se pudo actualizar la información climática. Inténtalo nuevamente.'
+          );
+        }
+      },
     });
   }
 

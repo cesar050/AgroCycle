@@ -22,6 +22,12 @@ OPENMETEO_ARCHIVE_URL = os.getenv(
 )
 
 
+
+class OpenMeteoNoDisponibleError(Exception):
+    """El proveedor meteorológico externo no está disponible."""
+    pass
+
+
 def obtener_clima_historico(
     latitud: float,
     longitud: float,
@@ -103,14 +109,30 @@ def obtener_clima_historico(
         )
         return resultados
 
-    except requests.exceptions.Timeout:
-        logger.warning(f"Timeout consultando Open-Meteo para ({latitud}, {longitud})")
-    except requests.exceptions.ConnectionError:
-        logger.warning(f"Sin conexion a Open-Meteo para ({latitud}, {longitud})")
-    except Exception as e:
-        logger.error(f"Error consultando Open-Meteo: {str(e)}")
-
-    return []
+    except requests.exceptions.Timeout as e:
+        logger.warning(
+            f"Timeout consultando Open-Meteo para ({latitud}, {longitud})"
+        )
+        raise OpenMeteoNoDisponibleError(
+            "Open-Meteo no respondió dentro del tiempo esperado"
+        ) from e
+    except requests.exceptions.ConnectionError as e:
+        logger.warning(
+            f"Sin conexión a Open-Meteo para ({latitud}, {longitud})"
+        )
+        raise OpenMeteoNoDisponibleError(
+            "No se pudo establecer conexión con Open-Meteo"
+        ) from e
+    except requests.exceptions.HTTPError as e:
+        logger.warning(f"Error HTTP de Open-Meteo: {e}")
+        raise OpenMeteoNoDisponibleError(
+            "Open-Meteo rechazó la solicitud"
+        ) from e
+    except requests.exceptions.RequestException as e:
+        logger.warning(f"Error de comunicación con Open-Meteo: {e}")
+        raise OpenMeteoNoDisponibleError(
+            "Error de comunicación con Open-Meteo"
+        ) from e
 
 
 def obtener_clima_forecast(

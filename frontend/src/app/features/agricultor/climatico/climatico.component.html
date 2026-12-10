@@ -58,6 +58,12 @@
     <div class="cli__loadbar"></div>
   }
 
+  @if (avisoClimatico()) {
+    <div class="cli-inline-error" role="alert">
+      {{ avisoClimatico() }}
+    </div>
+  }
+
   <!-- ===================== REGISTRO MANUAL (panel plegable) ===================== -->
   @if (mostrarFormManual()) {
     <div class="panel panel--form animate-slide">
@@ -191,6 +197,15 @@
           <h3>Balance hídrico del suelo</h3>
           <p>FAO-56 · humedad estimada de la zona radicular</p>
         </div>
+        <button class="btn btn--secundario btn--sm"
+                [disabled]="!tpId() || cargandoTemporada() || cargandoBalance()"
+                (click)="calcularIndicadores()">
+          @if (cargandoBalance()) {
+            <span class="cli-spin"></span> Calculando…
+          } @else {
+            Calcular balance y estrés hídrico
+          }
+        </button>
       </div>
 
       @if (cargandoBalance()) {
@@ -202,7 +217,7 @@
             <p class="muted">El balance FAO-56 requiere una siembra vinculada a una temporada activa.</p>
           } @else {
             <p>Sin datos de balance para el período.</p>
-            <p class="muted">Descarga el clima histórico de la temporada para calcular la humedad del suelo.</p>
+            <p class="muted">Pulsa «Calcular balance y estrés hídrico» para obtener los indicadores FAO-56.</p>
           }
         </div>
       } @else {
@@ -528,6 +543,20 @@
     </div>
   }
 
+  <div class="panel">
+    <div class="panel__head">
+      <div>
+        <h3>Vigencia de datos climáticos</h3>
+        @if (ultimaFechaClimatica(); as fecha) {
+          <p>Último dato climático disponible: <strong>{{ fecha }}</strong></p>
+        } @else {
+          <p>Sin datos climáticos almacenados en la consulta actual.</p>
+        }
+        <p>La fecha corresponde a la observación, no a la última sincronización.</p>
+      </div>
+    </div>
+  </div>
+
   <!-- ===================== HISTORIAL (tabla densa) ===================== -->
   <div class="panel">
     <div class="panel__head">
@@ -548,7 +577,7 @@
           <thead>
             <tr>
               <th>Fecha</th><th class="num">Lluvia</th><th class="num">T. máx</th>
-              <th class="num">T. mín</th><th class="num">Hum.</th><th class="num">ET₀</th><th>Fuente</th>
+              <th class="num">T. mín</th><th class="num">Hum.</th><th class="num">ET₀</th><th>Fuente</th><th>Registrado</th>
             </tr>
           </thead>
           <tbody>
@@ -561,6 +590,7 @@
                 <td class="num mono">{{ d.humedad_relativa_porcentaje | number:'1.0-0' }}</td>
                 <td class="num mono">{{ d.evapotranspiracion_mm | number:'1.2-2' }}</td>
                 <td><span class="tag-plano tag-plano--{{ d.fuente === 'manual' ? 'naranja' : 'gris' }}">{{ d.fuente }}</span></td>
+                <td class="mono">{{ d.created_at ? (d.created_at | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
               </tr>
             }
           </tbody>

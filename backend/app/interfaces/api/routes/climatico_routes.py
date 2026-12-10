@@ -7,6 +7,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt
 from datetime import date
 from app.application.use_cases.climatico.descargar_clima import DescargarClimaUseCase
+from app.infrastructure.external.openmeteo.openmeteo_service import OpenMeteoNoDisponibleError
 from app.application.use_cases.climatico.consultar_clima import (
     ConsultarClimaUseCase,
     ROL_AGRICULTOR,
@@ -17,6 +18,8 @@ from app.application.use_cases.climatico.registrar_evento_manual import Registra
 from app.application.use_cases.climatico.historial_climatico import HistorialClimaticoUseCase
 from app.infrastructure.repositories.pg_dato_climatico_repository import PgDatoClimaticoRepository
 from app.infrastructure.repositories.pg_parcela_repository import PgParcelaRepository
+from app.infrastructure.repositories.pg_temporada_parcela_repository import PgTemporadaParcelaRepository
+from app.infrastructure.repositories.pg_temporada_repository import PgTemporadaRepository
 from app.infrastructure.database import SessionLocal
 from app.infrastructure.security.decorators import requiere_rol
 
@@ -58,18 +61,37 @@ def descargar_clima(parcela_id):
             PgDatoClimaticoRepository(db),
             PgParcelaRepository(db)
         )
+        claims = get_jwt()
+        rol_id = claims.get('rol')
         resultado = use_case.ejecutar(
             parcela_id=parcela_id,
             fecha_inicio=date.fromisoformat(datos['fecha_inicio']),
             fecha_fin=date.fromisoformat(datos['fecha_fin']),
-            temporada_id=datos.get('temporada_id')
+            temporada_id=datos.get('temporada_id'),
+            rol_id=rol_id,
+            agricultor_id=(
+                claims.get('perfil_id')
+                if rol_id == ROL_AGRICULTOR else None
+            )
         )
         return jsonify(resultado), 200
 
     except ValueError as e:
         return jsonify({"error": str(e)}), 404
+    except ParcelaNoEncontradaError as e:
+        return jsonify({"error": str(e)}), 404
     except PermissionError as e:
         return jsonify({"error": str(e)}), 403
+    except OpenMeteoNoDisponibleError as e:
+        return jsonify({
+            "error": str(e),
+            "codigo": "SERVICIO_METEOROLOGICO_NO_DISPONIBLE",
+            "consulta_historica_disponible": True,
+            "mensaje": (
+                "No se pudieron actualizar los datos desde Open-Meteo. "
+                "Puede consultar los registros previamente almacenados."
+            )
+        }), 503
     except Exception as e:
         return jsonify({"error": str(e)}), 500
     finally:
@@ -87,6 +109,17 @@ def listar_clima(parcela_id):
     """
     fecha_inicio = request.args.get('fecha_inicio', '2026-01-01')
     fecha_fin = request.args.get('fecha_fin', date.today().isoformat())
+    temporada_id = request.args.get('temporada_id')
+
+    try:
+        fecha_inicio_consulta = date.fromisoformat(fecha_inicio)
+        fecha_fin_consulta = date.fromisoformat(fecha_fin)
+    except ValueError:
+        return jsonify({
+            "error": (
+                "Fechas inválidas. Use YYYY-MM-DD y valores de fecha válidos."
+            )
+        }), 400
 
     db = get_db()
     try:
@@ -94,7 +127,9 @@ def listar_clima(parcela_id):
         rol_id = claims.get('rol')
         use_case = ConsultarClimaUseCase(
             PgDatoClimaticoRepository(db),
-            PgParcelaRepository(db)
+            PgParcelaRepository(db),
+            PgTemporadaParcelaRepository(db),
+            PgTemporadaRepository(db)
         )
         datos = use_case.ejecutar(
             parcela_id=parcela_id,
@@ -103,8 +138,9 @@ def listar_clima(parcela_id):
                 claims.get('perfil_id')
                 if rol_id == ROL_AGRICULTOR else None
             ),
-            fecha_inicio=date.fromisoformat(fecha_inicio),
-            fecha_fin=date.fromisoformat(fecha_fin)
+            fecha_inicio=fecha_inicio_consulta,
+            fecha_fin=fecha_fin_consulta,
+            temporada_id=temporada_id
         )
 
         return jsonify({
@@ -120,13 +156,20 @@ def listar_clima(parcela_id):
                     "radiacion_solar_mj_m2": d.radiacion_solar_mj_m2,
                     "velocidad_viento_km_h": d.velocidad_viento_km_h,
                     "evapotranspiracion_mm": d.evapotranspiracion_mm,
-                    "fuente": d.fuente
+                    "fuente": d.fuente,
+                    "created_at": (
+                        d.created_at.isoformat()
+                        if d.created_at is not None
+                        else None
+                    )
                 }
                 for d in datos
             ],
             "total": len(datos)
         }), 200
 
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
     except ParcelaNoEncontradaError as e:
         return jsonify({"error": str(e)}), 404
     except PermissionError as e:

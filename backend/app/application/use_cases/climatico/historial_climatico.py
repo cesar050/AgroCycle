@@ -182,7 +182,8 @@ class HistorialClimaticoUseCase:
                     evapotranspiracion_mm,
                     velocidad_viento_km_h,
                     radiacion_solar_mj_m2,
-                    fuente
+                    fuente,
+                    created_at
                 FROM datos_climaticos
                 WHERE parcela_id = CAST(:parcela_id AS uuid)
                 {filtros}
@@ -211,6 +212,10 @@ class HistorialClimaticoUseCase:
                 'velocidad_viento_km_h': float(r.velocidad_viento_km_h) if r.velocidad_viento_km_h else None,
                 'radiacion_solar_mj_m2': float(r.radiacion_solar_mj_m2) if r.radiacion_solar_mj_m2 else None,
                 'fuente': r.fuente,
+                'created_at': (
+                    r.created_at.isoformat()
+                    if r.created_at is not None else None
+                ),
             }
             for r in rows
         ]
