@@ -53,6 +53,29 @@ class PgParcelaRepository(IParcelaRepository):
         ).first()
         return self._modelo_a_entidad(modelo) if modelo else None
 
+    def pertenece_a_agricultor(
+        self, parcela_id: str, agricultor_id: str
+    ) -> bool:
+        """
+        Comprueba la propiedad mediante parcela -> lote -> finca.
+        agricultor_id corresponde a agricultores.id.
+        """
+        resultado = self.db.execute(
+            text("""
+                SELECT p.id
+                FROM parcelas p
+                JOIN lotes l ON p.lote_id = l.id
+                JOIN fincas f ON l.finca_id = f.id
+                WHERE p.id = CAST(:parcela_id AS uuid)
+                  AND f.agricultor_id = CAST(:agricultor_id AS uuid)
+            """),
+            {
+                "parcela_id": parcela_id,
+                "agricultor_id": agricultor_id,
+            }
+        ).fetchone()
+        return resultado is not None
+
     def listar_por_lote(self, lote_id: str) -> List[Parcela]:
         modelos = self.db.query(ParcelaModel).filter(
             ParcelaModel.lote_id == uuid.UUID(lote_id),

@@ -2,7 +2,7 @@
 
 ## 1. Autorización de acceso por parcela
 
-- [ ] 1.1 Incorporar la verificación de acceso a la parcela en el caso de uso de consulta climática. Verificar con pruebas automatizadas que un agricultor autorizado obtiene los registros de su parcela.
+- [x] 1.1 Incorporar la verificación de acceso a la parcela en el caso de uso de consulta climática. Verificar con pruebas automatizadas que un agricultor autorizado obtiene los registros de su parcela.
 - [ ] 1.2 Rechazar las consultas de usuarios sin autenticación o sin autorización sobre la parcela. Verificar mediante pruebas HTTP que no se exponen registros de parcelas ajenas.
 - [ ] 1.3 Documentar las respuestas de autorización y comprobar que coinciden con los escenarios EARS de seguridad.
 

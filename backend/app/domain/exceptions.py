@@ -12,3 +12,8 @@ class ValorInvalidoError(Exception):
     siempre a 400 sin heredar el 404/409 que algunas rutas le dan a
     ValueError."""
     pass
+
+
+class ParcelaNoEncontradaError(Exception):
+    """Se lanza cuando la parcela solicitada no existe."""
+    pass

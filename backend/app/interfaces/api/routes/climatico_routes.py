@@ -7,7 +7,12 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt
 from datetime import date
 from app.application.use_cases.climatico.descargar_clima import DescargarClimaUseCase
+from app.application.use_cases.climatico.consultar_clima import (
+    ConsultarClimaUseCase,
+    ROL_AGRICULTOR,
+)
 from app.application.use_cases.climatico.calcular_balance_hidrico import CalcularBalanceHidricoUseCase
+from app.domain.exceptions import ParcelaNoEncontradaError
 from app.application.use_cases.climatico.registrar_evento_manual import RegistrarEventoManualUseCase
 from app.application.use_cases.climatico.historial_climatico import HistorialClimaticoUseCase
 from app.infrastructure.repositories.pg_dato_climatico_repository import PgDatoClimaticoRepository
@@ -85,11 +90,21 @@ def listar_clima(parcela_id):
 
     db = get_db()
     try:
-        repo = PgDatoClimaticoRepository(db)
-        datos = repo.listar_por_parcela_y_rango(
-            parcela_id,
-            date.fromisoformat(fecha_inicio),
-            date.fromisoformat(fecha_fin)
+        claims = get_jwt()
+        rol_id = claims.get('rol')
+        use_case = ConsultarClimaUseCase(
+            PgDatoClimaticoRepository(db),
+            PgParcelaRepository(db)
+        )
+        datos = use_case.ejecutar(
+            parcela_id=parcela_id,
+            rol_id=rol_id,
+            agricultor_id=(
+                claims.get('perfil_id')
+                if rol_id == ROL_AGRICULTOR else None
+            ),
+            fecha_inicio=date.fromisoformat(fecha_inicio),
+            fecha_fin=date.fromisoformat(fecha_fin)
         )
 
         return jsonify({
@@ -112,6 +127,10 @@ def listar_clima(parcela_id):
             "total": len(datos)
         }), 200
 
+    except ParcelaNoEncontradaError as e:
+        return jsonify({"error": str(e)}), 404
+    except PermissionError as e:
+        return jsonify({"error": str(e)}), 403
     except Exception as e:
         return jsonify({"error": str(e)}), 500
     finally:

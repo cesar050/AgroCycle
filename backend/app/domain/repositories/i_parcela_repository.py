@@ -14,6 +14,16 @@ class IParcelaRepository(ABC):
         pass
 
     @abstractmethod
+    def pertenece_a_agricultor(
+        self, parcela_id: str, agricultor_id: str
+    ) -> bool:
+        """
+        Comprueba si la parcela pertenece al perfil de agricultor indicado.
+        agricultor_id corresponde a agricultores.id, no a usuarios.id.
+        """
+        pass
+
+    @abstractmethod
     def obtener_centroide(self, parcela_id: str) -> Optional[Tuple[float, float]]:
         """
         Retorna el centroide (latitud, longitud) de la geometria de la
